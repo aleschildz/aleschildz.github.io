@@ -7,7 +7,7 @@ tag: preprint
 
 ---
 
-title: On the Complexity of Counting Orderings in Graphs
+title: Hardness of Counting Orderings: Taking Gadget Amplification to the Limit
 url: https://arxiv.org/abs/2606.29157
 authors: Marcelo Arenas, María Alejandra Schild, Bernardo Subercaseaux
 venue: arXiv preprint
