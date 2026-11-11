@@ -1,1 +1,1 @@
-Durante este tercer bimestre seré la ayudante del profesor Leopoldo Bertossi en el curso de IA Neurosimbólica del [MIA UC](https://mia.uc.cl).
+Actualizamos nuestro artículo sobre la #P-completitud del conteo de descascaramientos. La nueva versión incluye una explicación general de nuestra técnica de reducción.
