@@ -1,4 +1,8 @@
 .DS_Store
+._*
+__MACOSX/
+Thumbs.db
+desktop.ini
 
 # Dependency directories
 node_modules/
@@ -9,25 +13,78 @@ build/
 .next/
 out/
 
-# Local source images that should not be published by GitHub Pages
-assets/images/valdivia/originals/
+# Original photos and camera files
+originals/
+originales/
+*.heic
+*.HEIC
+*.heif
+*.HEIF
+*.dng
+*.DNG
+*.mov
+*.MOV
 
-# Local-only maintenance notes
+# LaTeX sources and build files
+*.tex
+*.aux
+*.log
+*.toc
+*.nav
+*.snm
+*.vrb
+*.bbl
+*.blg
+*.bcf
+*.run.xml
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.synctex(busy)
+*.out
+*.xdv
+*.dvi
+*.lof
+*.lot
+*-blx.bib
+
+# Local-only files
 README.md
 docs/
+drafts/
+borradores/
 content/README.md
 .agents/
 .codex/
 .claude/
 CLAUDE.md
 AGENTS.md
+.vscode/
+.idea/
 
-# Tooling caches
+# Keys and secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+id_rsa*
+id_ed25519*
+id_ecdsa*
+
+# Tooling caches and editor backups
 .cache/
 .parcel-cache/
 coverage/
+*~
+*.swp
+*.bak
+*.orig
+~$*
 
-# Cloud-sync conflict files, especially if the macro folder lives in Dropbox
+# Cloud-sync conflict files
 *conflicted copy*
 *Conflicted copy*
+*copia en conflicto*
+*Copia en conflicto*
 *.icloud

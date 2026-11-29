@@ -30,7 +30,7 @@ export const homeContent = {
       // Keep in sync with the <img> in index.html, which loads the portrait early.
       src: "assets/images/maria-alejandra-schild.jpg",
       alt: "Portrait of María Alejandra Schild",
-      placeholder: "Add your photo here",
+      placeholder: "",
     },
     newsTitle: "News",
     news: {
@@ -74,7 +74,7 @@ export const homeContent = {
       // Keep in sync with the <img> in index.html, which loads the portrait early.
       src: "assets/images/maria-alejandra-schild.jpg",
       alt: "Retrato de María Alejandra Schild",
-      placeholder: "Aquí puede ir tu foto",
+      placeholder: "",
     },
     newsTitle: "Novedades",
     news: {

@@ -2,6 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
+    />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>María Alejandra Schild</title>
     <meta
@@ -72,17 +76,25 @@
     <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="stylesheet" href="assets/styles.css" />
+    <link rel="modulepreload" href="content/site-content.js" />
+    <link rel="modulepreload" href="content/shared.js" />
+    <link rel="modulepreload" href="content/home.js" />
     <script type="module" src="assets/app.js"></script>
   </head>
   <body data-page="home">
     <div class="page-chrome">
       <header class="site-header">
         <div class="shell nav-shell">
-          <a class="brand" href="index.html" id="brand-name"></a>
-          <nav class="site-nav" id="site-nav" aria-label="Primary"></nav>
-          <div class="language-switch" aria-label="Language switcher">
-            <button type="button" data-lang-option="en">EN</button>
-            <button type="button" data-lang-option="es">ES</button>
+          <a class="brand" href="index.html" id="brand-name">María Alejandra Schild</a>
+          <nav class="site-nav" id="site-nav" aria-label="Primary">
+            <a href="index.html" aria-current="page">Home</a>
+            <a href="research.html">Research</a>
+            <a href="teaching-talks.html">Teaching &amp; Talks</a>
+            <a href="beyond.html">More about me</a>
+          </nav>
+          <div class="language-switch" role="group" aria-label="Language">
+            <button type="button" data-lang-option="en" lang="en">EN<span class="visually-hidden"> English</span></button>
+            <button type="button" data-lang-option="es" lang="es">ES<span class="visually-hidden"> Español</span></button>
           </div>
         </div>
       </header>
@@ -113,7 +125,7 @@
           <aside class="home-side">
             <section class="news-block">
               <h2 id="news-title"></h2>
-              <ul class="news-list" id="news-list"></ul>
+              <ul class="news-list" id="news-list" role="list"></ul>
               <p class="news-updated" id="news-updated"></p>
             </section>
           </aside>

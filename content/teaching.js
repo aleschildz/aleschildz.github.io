@@ -58,7 +58,7 @@ export const teachingContent = {
             href: "assets/documents/talks/tutte-grothendieck-invariants-slides-es-original.pdf",
           },
           {
-            label: "Slides (EN translation)",
+            label: "Slides (EN, translation)",
             href: "assets/documents/talks/tutte-grothendieck-invariants-slides-en-translation.pdf",
           },
         ],
@@ -162,7 +162,7 @@ export const teachingContent = {
         meta: "Seminario de Combinatoria Algebraica, Facultad de Matemática PUC · 2022 · 2 sesiones",
       },
       {
-        title: "El Teorema de Kruskal–Katona sobre complejos simpliciales",
+        title: "El teorema de Kruskal–Katona sobre complejos simpliciales",
         meta: "Club de Matemáticas, Facultad de Matemática PUC · 2022 · 1 sesión",
       },
     ],

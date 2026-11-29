@@ -16,28 +16,112 @@ const lightboxLabels = {
     next: "Next image",
     previous: "Previous image",
     open: "Enlarge photo",
+    dialog: "Enlarged photo",
   },
   es: {
     close: "Cerrar imagen",
     next: "Imagen siguiente",
     previous: "Imagen anterior",
     open: "Ampliar foto",
+    dialog: "Foto ampliada",
   },
 };
+
+// Screen reader names for the header regions, in the active language.
+const headerLabels = {
+  en: { nav: "Primary", languageSwitch: "Language" },
+  es: { nav: "Principal", languageSwitch: "Idioma" },
+};
+
+// News items and papers are separated by a line containing only "---". macOS smart dashes
+// (on by default in TextEdit) turn a typed "---" into "—" or "—-", so such lines also separate entries.
+const ENTRY_SEPARATOR = /\n[^\S\n]*(?:-{3,}|[–—][-–—]*)[^\S\n]*(?=\n|$)/g;
 
 let activeLanguage = readStoredLanguage() || document.documentElement.lang || "en";
 
 void initializeSite().catch(showSiteLoadError);
+keepFocusClearOfStickyHeader();
+
+// A page restored by the Back or Forward button keeps the language it had when the visitor left it;
+// show the language chosen since then on another page.
+window.addEventListener("pageshow", (event) => {
+  const storedLanguage = readStoredLanguage();
+
+  if (
+    !event.persisted ||
+    !siteContent ||
+    !storedLanguage ||
+    storedLanguage === activeLanguage ||
+    !hasLanguage(storedLanguage)
+  ) {
+    return;
+  }
+
+  switchLanguage(storedLanguage);
+});
 
 async function initializeSite() {
   siteContent = await loadSiteContent(page);
 
-  if (!(activeLanguage in siteContent)) {
+  if (!hasLanguage(activeLanguage)) {
     activeLanguage = "en";
   }
 
-  await renderSite();
+  try {
+    await renderSite();
+  } catch (error) {
+    // The stored language could not be loaded: show the page in English instead of an error,
+    // so it stays readable and the language buttons work (the next click on ES tries again).
+    if (activeLanguage === "en") {
+      throw error;
+    }
+
+    console.error("The stored language could not be loaded; showing English.", error);
+    activeLanguage = "en";
+    await renderSite();
+  }
+
   bindLanguageSwitch();
+}
+
+// The first render fades the content in (.is-arriving in styles.css); later renders, such as a
+// language switch, do not replay it.
+function markFirstArrival() {
+  const root = document.documentElement;
+
+  root.classList.add("is-arriving");
+  window.setTimeout(() => root.classList.remove("is-arriving"), 1200);
+}
+
+// Only "en" and "es" are valid; inherited names such as "constructor" must not pass.
+function hasLanguage(language) {
+  return Object.prototype.hasOwnProperty.call(siteContent, language);
+}
+
+// Focused elements scroll clear of the sticky header, whatever its real height
+// (enlarged browser text can wrap the menu into several rows).
+function keepFocusClearOfStickyHeader() {
+  const header = document.querySelector(".site-header");
+
+  if (!header) {
+    return;
+  }
+
+  const sync = () => {
+    const isSticky = getComputedStyle(header).position === "sticky";
+
+    document.documentElement.style.scrollPaddingTop = isSticky
+      ? `${Math.ceil(header.getBoundingClientRect().height) + 16}px`
+      : "0px";
+  };
+
+  window.addEventListener("resize", sync);
+
+  if ("ResizeObserver" in window) {
+    new ResizeObserver(sync).observe(header);
+  }
+
+  sync();
 }
 
 function readStoredLanguage() {
@@ -73,6 +157,7 @@ function showSiteLoadError(error) {
       ? "No se pudo cargar este contenido. Por favor, vuelve a intentarlo."
       : "This content could not be loaded. Please try again.";
 
+  main.classList.add("is-rendered");
   main.replaceChildren(message);
 }
 
@@ -104,6 +189,18 @@ async function renderSite() {
   if (page === "beyond") {
     await renderBeyond(copy.beyond, currentRender);
   }
+
+  if (currentRender === renderVersion) {
+    const main = document.querySelector("main");
+
+    polishTypography(main);
+
+    if (main && !main.classList.contains("is-rendered")) {
+      markFirstArrival();
+    }
+
+    main?.classList.add("is-rendered");
+  }
 }
 
 function pageTitle(copy) {
@@ -117,18 +214,34 @@ function pageTitle(copy) {
 
 function bindLanguageSwitch() {
   document.querySelectorAll("[data-lang-option]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const nextLanguage = button.dataset.langOption;
-
-      if (!(nextLanguage in siteContent)) {
-        return;
-      }
-
-      activeLanguage = nextLanguage;
-      storeLanguage(nextLanguage);
-      void renderSite().catch(showSiteLoadError);
-    });
+    button.addEventListener("click", () => switchLanguage(button.dataset.langOption));
   });
+}
+
+// If the other language cannot be loaded, the page stays readable in the current one
+// and the next attempt tries again; the choice is stored only once it has rendered.
+function switchLanguage(nextLanguage) {
+  if (!hasLanguage(nextLanguage) || nextLanguage === activeLanguage) {
+    return;
+  }
+
+  const previousLanguage = activeLanguage;
+
+  activeLanguage = nextLanguage;
+  void renderSite()
+    .then(() => {
+      if (activeLanguage === nextLanguage) {
+        storeLanguage(nextLanguage);
+      }
+    })
+    .catch((error) => {
+      console.error("The selected language could not be loaded.", error);
+
+      if (activeLanguage === nextLanguage) {
+        activeLanguage = previousLanguage;
+        void renderSite().catch(showSiteLoadError);
+      }
+    });
 }
 
 function renderNav(items) {
@@ -156,6 +269,7 @@ function renderNav(items) {
       return link;
     }),
   );
+  nav.dataset.ready = "true";
 }
 
 async function renderHome(copy, currentRender) {
@@ -367,6 +481,8 @@ function createPaperEntryNode(item, tagLabels, copy) {
   article.className = "entry paper-entry";
   entryTop.className = "entry-top";
   title.className = "entry-title paper-title";
+  // Paper titles are in English unless papers.txt says otherwise (for example "lang: es").
+  title.lang = /^[a-z]{2,3}(-[a-z0-9]+)*$/i.test(item.lang || "") ? item.lang : "en";
 
   const paperHref = getAllowedHref(item.href);
 
@@ -451,10 +567,11 @@ function getPaperLinkLabel(href, fallbackLabel) {
   return fallbackLabel || "Link";
 }
 
+// Courses and talks sit under the "Teaching" and "Talks" section titles (h2), so their titles are h3.
 function createEntryNode(item) {
   const article = document.createElement("article");
   const entryTop = document.createElement("div");
-  const title = document.createElement("h2");
+  const title = document.createElement("h3");
 
   article.className = "entry";
   entryTop.className = "entry-top";
@@ -541,11 +658,14 @@ function appendDetailsLabel(summary, label) {
 
 async function resolveEssaySections(sections) {
   return Promise.all(
-    (sections || []).map(async (section) => ({
-      ...section,
-      paragraphs: await resolveParagraphContent(section.paragraphs),
-      bookList: await resolveBookListContent(section.bookList),
-    })),
+    (sections || []).map(async (section) => {
+      const [paragraphs, bookList] = await Promise.all([
+        resolveParagraphContent(section.paragraphs),
+        resolveBookListContent(section.bookList),
+      ]);
+
+      return { ...section, paragraphs, bookList };
+    }),
   );
 }
 
@@ -593,6 +713,8 @@ function createBookList(items) {
   const list = document.createElement("ul");
 
   list.className = "book-list";
+  // Safari does not announce lists without bullets as lists unless the role is explicit.
+  list.setAttribute("role", "list");
 
   items.forEach((item) => {
     const listItem = document.createElement("li");
@@ -667,6 +789,8 @@ function openImageLightbox(images, index, trigger) {
 
   lightbox.hidden = false;
   document.body.classList.add("has-lightbox");
+  // Keyboard focus and screen readers stay inside the open photo, not on the page behind it.
+  document.querySelector(".page-chrome")?.setAttribute("inert", "");
   updateLightboxLabels(lightbox);
   renderLightboxImage(lightbox);
   lightbox.querySelector("[data-lightbox-action='close']")?.focus();
@@ -681,6 +805,7 @@ function closeImageLightbox() {
 
   lightbox.hidden = true;
   document.body.classList.remove("has-lightbox");
+  document.querySelector(".page-chrome")?.removeAttribute("inert");
   activeLightboxItems = [];
 
   if (lastFocusedLightboxTrigger instanceof HTMLElement) {
@@ -701,9 +826,9 @@ function getImageLightbox() {
   const frame = document.createElement("figure");
   const image = document.createElement("img");
   const caption = document.createElement("figcaption");
-  const closeButton = createLightboxButton("close", "x");
-  const previousButton = createLightboxButton("previous", "<");
-  const nextButton = createLightboxButton("next", ">");
+  const closeButton = createLightboxButton("close");
+  const previousButton = createLightboxButton("previous");
+  const nextButton = createLightboxButton("next");
 
   lightbox.id = "image-lightbox";
   lightbox.className = "image-lightbox";
@@ -714,6 +839,9 @@ function getImageLightbox() {
   frame.className = "image-lightbox-frame";
   image.className = "image-lightbox-image";
   caption.className = "image-lightbox-caption";
+  caption.id = "image-lightbox-caption";
+  caption.setAttribute("aria-live", "polite");
+  lightbox.setAttribute("aria-describedby", caption.id);
   closeButton.classList.add("image-lightbox-close");
   previousButton.classList.add("image-lightbox-previous");
   nextButton.classList.add("image-lightbox-next");
@@ -728,13 +856,17 @@ function getImageLightbox() {
   return lightbox;
 }
 
-function createLightboxButton(action, label) {
+// Each button shows a thin drawn icon (styles.css); its name comes from aria-label (updateLightboxLabels).
+function createLightboxButton(action) {
   const button = document.createElement("button");
+  const icon = document.createElement("span");
 
   button.className = "image-lightbox-button";
   button.type = "button";
   button.dataset.lightboxAction = action;
-  button.textContent = label;
+  icon.className = "image-lightbox-icon";
+  icon.setAttribute("aria-hidden", "true");
+  button.append(icon);
 
   return button;
 }
@@ -824,6 +956,7 @@ function renderLightboxImage(lightbox) {
 function updateLightboxLabels(lightbox) {
   const labels = lightboxLabels[activeLanguage] || lightboxLabels.en;
 
+  lightbox.setAttribute("aria-label", labels.dialog);
   lightbox.querySelector("[data-lightbox-action='close']")?.setAttribute(
     "aria-label",
     labels.close,
@@ -957,15 +1090,22 @@ async function loadTextContent(path) {
   }
 
   if (!textContentCache.has(url.href)) {
-    const request = fetch(url).then((response) => {
-      if (!response.ok) {
-        throw new Error(`Failed to load ${path}`);
-      }
+    // Always check with the server for a newer copy (a cheap "not modified" answer when unchanged),
+    // so an edited .txt file shows up after a normal reload, both in the local preview and after a deploy.
+    const request = fetch(url, { cache: "no-cache" })
+      // Offline or server unreachable: use the copy already in the browser cache, if there is one.
+      .catch(() => fetch(url, { cache: "force-cache" }))
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`Failed to load ${path}`);
+        }
 
-      return response.text();
-    });
+        return response.text();
+      });
 
     textContentCache.set(url.href, request);
+    // A failed load is not kept, so switching language again can retry it.
+    request.catch(() => textContentCache.delete(url.href));
   }
 
   return textContentCache.get(url.href);
@@ -1001,7 +1141,7 @@ function parseBookListText(text) {
 
 function parseNewsText(text) {
   return text
-    .split(/\n\s*---\s*\n/g)
+    .split(ENTRY_SEPARATOR)
     .map((block) => {
       const item = block.replace(/\s*\n\s*/g, " ").trim();
       return item || null;
@@ -1011,7 +1151,7 @@ function parseNewsText(text) {
 
 function parsePaperEntriesText(text) {
   return text
-    .split(/\n\s*---\s*\n/g)
+    .split(ENTRY_SEPARATOR)
     .map(parsePaperBlock)
     .filter(Boolean);
 }
@@ -1056,6 +1196,7 @@ function parsePaperBlock(block) {
     year: getField("year"),
     tag: normalizePaperTag(getField("tag", "type", "status") || "preprint"),
     highlight: getField("highlight", "award", "note"),
+    lang: getField("lang", "language").toLowerCase(),
   };
 }
 
@@ -1073,7 +1214,9 @@ function normalizePaperTag(value = "") {
     "pre-print": "preprint",
   };
 
-  return (aliases[tag] || tag || "preprint").replace(/\s+/g, "-");
+  const alias = Object.prototype.hasOwnProperty.call(aliases, tag) ? aliases[tag] : "";
+
+  return (alias || tag || "preprint").replace(/\s+/g, "-");
 }
 
 function appendInlineContent(node, text) {
@@ -1106,7 +1249,8 @@ function deriveUpdatedText(copy, updatedValue) {
 }
 
 function parseInlineMarkdownLinks(text) {
-  const pattern = /\[([^\]]+)\]\(([^)]+)\)/g;
+  // The link target may contain one level of parentheses, as in Wikipedia URLs ("Matroid_(mathematics)").
+  const pattern = /\[([^\]]+)\]\(((?:[^()]|\([^()]*\))+)\)/g;
   const parts = [];
   let lastIndex = 0;
 
@@ -1182,6 +1326,7 @@ function getSameOriginWebUrl(value) {
   }
 }
 
+// With no footer text the whole footer is hidden: no empty space at the bottom and no empty landmark.
 function toggleFooter(value) {
   const footer = document.getElementById("footer-shell");
 
@@ -1190,9 +1335,20 @@ function toggleFooter(value) {
   }
 
   footer.classList.toggle("is-hidden", !value);
+
+  const siteFooter = footer.closest(".site-footer");
+
+  if (siteFooter) {
+    siteFooter.hidden = !value;
+  }
 }
 
 function updateLanguageButtons() {
+  const labels = headerLabels[activeLanguage] || headerLabels.en;
+
+  document.getElementById("site-nav")?.setAttribute("aria-label", labels.nav);
+  document.querySelector(".language-switch")?.setAttribute("aria-label", labels.languageSwitch);
+
   document.querySelectorAll("[data-lang-option]").forEach((button) => {
     const isActive = button.dataset.langOption === activeLanguage;
     button.classList.toggle("is-active", isActive);
@@ -1235,4 +1391,33 @@ function setTextOrHide(id, value) {
 
   node.textContent = value || "";
   node.hidden = !value;
+}
+
+// Typographic details applied to the rendered text, so the content files can keep plain characters:
+// curly apostrophes (I’m), a no-break space before each " · " separator so a line never starts with it,
+// a no-break space after a number so it stays with its unit ("3 sessions"), and a word joiner after the
+// hyphen in terms such as "#P-complete" or "NP-hard" (no line break there, and a search typed with "-"
+// still finds them). Only text is changed, never link addresses.
+function polishTypography(root) {
+  if (!root) {
+    return;
+  }
+
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode();
+
+  while (node) {
+    const text = node.nodeValue;
+    const polished = text
+      .replace(/(\p{L})'(?=\p{L})/gu, "$1\u2019")
+      .replace(/ \u00b7 /g, "\u00a0\u00b7 ")
+      .replace(/(\d) (?=\p{L})/gu, "$1\u00a0")
+      .replace(/(#P|NP)-(?=\p{L})/gu, "$1-\u2060");
+
+    if (polished !== text) {
+      node.nodeValue = polished;
+    }
+
+    node = walker.nextNode();
+  }
 }
